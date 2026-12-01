@@ -5,4 +5,4 @@ numpy; sys_platform == "emscripten"
 pygame-ce==2.5.8; sys_platform != "emscripten"
 pygame-ce; sys_platform == "emscripten"
 av==18.1.1; sys_platform != "emscripten"
-pymunk==7.3.1
+pymunk==7.4.0
