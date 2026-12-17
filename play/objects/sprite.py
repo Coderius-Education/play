@@ -30,9 +30,14 @@ def point_touching_sprite(point, sprite):
 _should_ignore_update = frozenset(
     {
         "_should_recompute",
+        "_size_is_stale",
         "rect",
         "_image",
     }
+)
+
+_position_attributes = frozenset(
+    {"x", "y", "_x", "_y", "left", "right", "top", "bottom"}
 )
 
 
@@ -116,8 +121,12 @@ class Sprite(pygame.sprite.Sprite):  # pylint: disable=too-many-public-methods
 
     def __setattr__(self, name, value):
         # ignore if it's in the ignored list or if the variable doesn't change
+        if name == "_should_recompute" and value:
+            object.__setattr__(self, "_size_is_stale", True)
         if name not in _should_ignore_update and getattr(self, name, value) != value:
-            self._should_recompute = True
+            object.__setattr__(self, "_should_recompute", True)
+            if name not in _position_attributes:
+                object.__setattr__(self, "_size_is_stale", True)
             if self.events is not None:
                 for sprite in self.events._dependent_sprites:
                     sprite._should_recompute = True
@@ -255,6 +264,7 @@ class Sprite(pygame.sprite.Sprite):  # pylint: disable=too-many-public-methods
             self._render()
             if not self._scaled_by_size and self.physics is not None:
                 self.physics._resize_shape()
+            self._size_is_stale = False
         self._should_recompute = False
 
     def _render(self):
@@ -610,6 +620,7 @@ You might want to look in your code where you're setting transparency and make s
     # size has to be a circle again when it grows back.
     _circular_hit_shape = False
     _scaled_by_size = False
+    _size_is_stale = True
     _unrotated_size = None
 
     def _hit_dims(self, size_factor):
@@ -627,7 +638,8 @@ You might want to look in your code where you're setting transparency and make s
 
     def _drawn_size(self):
         """Return the ``(width, height)`` the sprite takes up on screen, pending changes included."""
-        self._recompute_image()
+        if self._size_is_stale:
+            self._recompute_image()
         return self.rect.size
 
     @property

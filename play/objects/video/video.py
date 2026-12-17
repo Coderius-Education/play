@@ -761,15 +761,8 @@ class Video(Sprite):  # pylint: disable=too-many-public-methods
         """Draw the control bar onto its own see-through surface."""
         return video_controls.render(self)
 
-    def update(self):
+    def _render(self):
         """Draw the current video frame, with the control bar on top."""
-        if not self._should_recompute:
-            super().update()
-            return
-        if self._is_hidden:
-            super().update()
-            return
-
         player = self._player
         draw_image = player.canvas
         resized = (self._width, self._height) != (self._info.width, self._info.height)
@@ -788,7 +781,6 @@ class Video(Sprite):  # pylint: disable=too-many-public-methods
             )
 
         self._finalize_image(draw_image)
-        super().update()
 
     ##### size #####
 

@@ -53,3 +53,33 @@ def test_placing_an_edge_after_a_new_size_uses_the_new_size():
     box.top = 100
 
     assert (box.x, box.y) == (-175, 50)
+
+
+@pytest.mark.parametrize("kind", SPRITES)
+def test_reading_an_edge_after_a_move_does_not_redraw_the_sprite(kind, monkeypatch):
+    sprite = SPRITES[kind]()
+    renders = []
+    monkeypatch.setattr(sprite, "_render", lambda: renders.append(1))
+    sprite.update()
+    renders.clear()
+
+    for step in range(5):
+        sprite.x = step
+        _ = sprite.right
+
+    assert not renders
+    assert sprite.right == pytest.approx(4 + sprite.width / 2, abs=1)
+
+
+def test_placing_an_edge_does_not_redraw_the_sprite(monkeypatch):
+    box = play.new_box(width=100, height=200)
+    renders = []
+    monkeypatch.setattr(box, "_render", lambda: renders.append(1))
+    box.update()
+    renders.clear()
+
+    box.left = -200
+    box.top = 100
+
+    assert not renders
+    assert (box.x, box.y) == (-150, 0)
