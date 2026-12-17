@@ -1,0 +1,55 @@
+"""What changing a sprite's size does to its measurements."""
+
+import pytest
+
+import play
+
+SPRITES = {
+    "box": lambda: play.new_box(width=100, height=200),
+    "circle": lambda: play.new_circle(radius=50),
+    "text": lambda: play.new_text("hello", font_size=50),
+    "image": lambda: play.new_image("tests/objects_attributes/yellow.jpg"),
+}
+
+
+@pytest.mark.parametrize("kind", SPRITES)
+def test_the_edges_follow_a_new_size_straight_away(kind):
+    sprite = SPRITES[kind]()
+    right, top = sprite.right, sprite.top
+
+    sprite.size = 50
+
+    assert sprite.right == pytest.approx(right / 2, abs=1)
+    assert sprite.left == pytest.approx(-right / 2, abs=1)
+    assert sprite.top == pytest.approx(top / 2, abs=1)
+    assert sprite.bottom == pytest.approx(-top / 2, abs=1)
+
+
+@pytest.mark.parametrize("kind", ["circle", "text", "image"])
+def test_the_width_and_height_follow_a_new_size_straight_away(kind):
+    sprite = SPRITES[kind]()
+    width, height = sprite.width, sprite.height
+
+    sprite.size = 50
+
+    assert sprite.width == pytest.approx(width / 2, abs=1)
+    assert sprite.height == pytest.approx(height / 2, abs=1)
+
+
+def test_a_box_keeps_the_width_and_height_it_was_given_at_a_new_size():
+    box = play.new_box(width=100, height=200)
+
+    box.size = 50
+
+    assert (box.width, box.height) == (100, 200)
+    assert (box.right, box.top) == (25, 50)
+
+
+def test_placing_an_edge_after_a_new_size_uses_the_new_size():
+    box = play.new_box(width=100, height=200)
+
+    box.size = 50
+    box.left = -200
+    box.top = 100
+
+    assert (box.x, box.y) == (-175, 50)

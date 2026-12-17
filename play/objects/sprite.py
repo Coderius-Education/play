@@ -625,65 +625,70 @@ You might want to look in your code where you're setting transparency and make s
             return self.rect.size
         return self._unrotated_size
 
+    def _drawn_size(self):
+        """Return the ``(width, height)`` the sprite takes up on screen, pending changes included."""
+        self._recompute_image()
+        return self.rect.size
+
     @property
     def width(self):
         """Get the width of the sprite.
         :return: The width of the sprite."""
-        return self.rect.width
+        return self._drawn_size()[0]
 
     @property
     def height(self):
         """Get the height of the sprite.
         :return: The height of the sprite."""
-        return self.rect.height
+        return self._drawn_size()[1]
 
     @property
     def right(self):
         """Get the right of the sprite.
         :return: The right of the sprite."""
-        return self.x + self.width / 2
+        return self.x + self._drawn_size()[0] / 2
 
     @right.setter
     def right(self, x):
         """Set the right of the sprite to a x-coordinate.
         :param x: The x-coordinate to set the right of the sprite to."""
-        self.x = x - self.width / 2
+        self.x = x - self._drawn_size()[0] / 2
 
     @property
     def left(self):
         """Get the left of the sprite.
         :return: The left of the sprite."""
-        return self.x - self.width / 2
+        return self.x - self._drawn_size()[0] / 2
 
     @left.setter
     def left(self, x):
         """Set the left of the sprite to a x-coordinate.
         :param x: The x-coordinate to set the left of the sprite to."""
-        self.x = x + self.width / 2
+        self.x = x + self._drawn_size()[0] / 2
 
     @property
     def top(self):
         """Get the top of the sprite.
         :return: The top of the sprite."""
-        return self.y + self.height / 2
+        return self.y + self._drawn_size()[1] / 2
 
     @top.setter
     def top(self, y):
         """Set the top of the sprite to a y-coordinate.
         :param y: The y-coordinate to set the top of the sprite to."""
-        self.y = y - self.height / 2
+        self.y = y - self._drawn_size()[1] / 2
 
     @property
     def bottom(self):
         """Get the bottom of the sprite.
         :return: The bottom of the sprite."""
-        return self.y - self.height / 2
+        return self.y - self._drawn_size()[1] / 2
 
     @bottom.setter
     def bottom(self, y):
         """Set the bottom of the sprite to a y-coordinate.
         :param y: The y-coordinate to set the bottom of the sprite to."""
-        self.y = y + self.height / 2
+        self.y = y + self._drawn_size()[1] / 2
 
     def _pygame_x(self):
         return self.x + (screen.width / 2.0) - (self.rect.width / 2.0)
