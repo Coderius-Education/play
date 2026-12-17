@@ -238,6 +238,10 @@ class Sprite(pygame.sprite.Sprite):  # pylint: disable=too-many-public-methods
 
     def update(self):
         """Orchestrate per-frame rendering: render, apply anchor, re-render if moved."""
+        self._render_pending()
+
+    def _render_pending(self):
+        """Draw pending changes and put an anchored sprite back on its anchor."""
         # A dynamic body that obeys gravity is owned by the physics simulation;
         # re-applying the anchor would snap it back and zero its velocity every
         # frame, so the sprite could never fall or be pushed.
@@ -639,7 +643,7 @@ You might want to look in your code where you're setting transparency and make s
     def _drawn_size(self):
         """Return the ``(width, height)`` the sprite takes up on screen, pending changes included."""
         if self._size_is_stale:
-            self._recompute_image()
+            self._render_pending()
         return self.rect.size
 
     @property
@@ -658,7 +662,8 @@ You might want to look in your code where you're setting transparency and make s
     def right(self):
         """Get the right of the sprite.
         :return: The right of the sprite."""
-        return self.x + self._drawn_size()[0] / 2
+        half_width = self._drawn_size()[0] / 2
+        return self.x + half_width
 
     @right.setter
     def right(self, x):
@@ -670,7 +675,8 @@ You might want to look in your code where you're setting transparency and make s
     def left(self):
         """Get the left of the sprite.
         :return: The left of the sprite."""
-        return self.x - self._drawn_size()[0] / 2
+        half_width = self._drawn_size()[0] / 2
+        return self.x - half_width
 
     @left.setter
     def left(self, x):
@@ -682,7 +688,8 @@ You might want to look in your code where you're setting transparency and make s
     def top(self):
         """Get the top of the sprite.
         :return: The top of the sprite."""
-        return self.y + self._drawn_size()[1] / 2
+        half_height = self._drawn_size()[1] / 2
+        return self.y + half_height
 
     @top.setter
     def top(self, y):
@@ -694,7 +701,8 @@ You might want to look in your code where you're setting transparency and make s
     def bottom(self):
         """Get the bottom of the sprite.
         :return: The bottom of the sprite."""
-        return self.y - self._drawn_size()[1] / 2
+        half_height = self._drawn_size()[1] / 2
+        return self.y - half_height
 
     @bottom.setter
     def bottom(self, y):

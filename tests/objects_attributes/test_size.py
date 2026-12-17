@@ -83,3 +83,23 @@ def test_placing_an_edge_does_not_redraw_the_sprite(monkeypatch):
 
     assert not renders
     assert (box.x, box.y) == (-150, 0)
+
+
+def test_an_anchored_box_keeps_its_anchored_edge_at_a_new_size():
+    box = play.new_box(width=100, height=200, anchor="top-left", x=10, y=10)
+    box.update()
+    left, top = box.left, box.top
+
+    box.size = 50
+
+    assert (box.left, box.top) == (left, top)
+
+
+def test_an_anchored_text_keeps_its_anchored_edge_with_new_words():
+    text = play.new_text("hi", anchor="top-right", x=10, y=10)
+    text.update()
+    right = text.right
+
+    text.words = "hello hello hello"
+
+    assert text.right == pytest.approx(right, abs=1)
