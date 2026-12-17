@@ -138,3 +138,43 @@ def test_an_unknown_anchor_warns_with_the_valid_values(anchor):
         box = play.new_box(width=50, height=50, anchor=anchor, x=20, y=15)
 
     assert (box.x, box.y) == (0, 0)
+
+
+def test_an_anchored_box_keeps_its_anchored_edge_at_a_new_size():
+    box = play.new_box(width=100, height=200, anchor="top-left", x=10, y=10)
+    box.update()
+    left, top = box.left, box.top
+
+    box.size = 50
+
+    assert (box.left, box.top) == (left, top)
+
+
+def test_an_anchored_text_keeps_its_anchored_edge_with_new_words():
+    text = play.new_text("hi", anchor="top-right", x=10, y=10)
+    text.update()
+    right = text.right
+
+    text.words = "hello hello hello"
+
+    assert text.right == pytest.approx(right, abs=1)
+
+
+def test_an_anchored_box_with_an_odd_width_sits_exactly_on_its_anchor_at_a_new_size():
+    box = play.new_box(width=101, height=11, anchor="top-left", x=0, y=0)
+    box.update()
+
+    box.size = 50
+
+    assert (box.left, box.top) == (screen.left, screen.top)
+
+
+def test_a_hidden_anchored_box_keeps_its_anchored_edge_at_a_new_size():
+    box = play.new_box(width=100, height=200, anchor="top-left", x=10, y=10)
+    box.update()
+    left, top = box.left, box.top
+    box.hide()
+
+    box.size = 50
+
+    assert (box.left, box.top) == (left, top)

@@ -662,6 +662,13 @@ You might want to look in your code where you're setting transparency and make s
         """Return the ``(width, height)`` as set, at the current size: not rounded, not turned."""
         return self._hit_dims(max(self._size, 0) / 100)[1:]
 
+    def _turned_set_size(self):
+        """Return the ``(width, height)`` of the box around the size as set, turned by the angle."""
+        width, height = self._set_size()
+        angle = self.physics._pymunk_body.angle
+        cos, sin = abs(_math.cos(angle)), abs(_math.sin(angle))
+        return width * cos + height * sin, width * sin + height * cos
+
     @property
     def width(self):
         """Get the width of the sprite.

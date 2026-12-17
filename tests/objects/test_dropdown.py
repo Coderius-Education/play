@@ -394,3 +394,15 @@ def test_clicking_an_option_of_a_turned_open_dropdown_selects_it():
     _toggle(dropdown)
     click_at(40, 0, dropdown)
     assert dropdown.selected_value == "a"
+
+
+def test_opening_a_turned_dropdown_does_not_move_its_edges():
+    dd = play.new_dropdown(options=["a", "b", "c"])
+    dd.angle = 90
+    dd.update()
+    edges = (dd.left, dd.right, dd.top, dd.bottom)
+
+    _toggle(dd)
+
+    assert dd.is_open is True
+    assert (dd.left, dd.right, dd.top, dd.bottom) == edges

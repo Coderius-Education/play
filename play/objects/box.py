@@ -49,6 +49,10 @@ class Box(Sprite):
         """Return the size the edges are measured from: the box as set, not as turned."""
         return self._set_size()
 
+    def _anchor_size(self):
+        """Return the size anchoring places on the screen: the box as set, turned by its angle."""
+        return self._turned_set_size()
+
     def _render(self):
         """Draw the box surface with border, scale, alpha, and rotation."""
         width, height = self._unscaled_size()

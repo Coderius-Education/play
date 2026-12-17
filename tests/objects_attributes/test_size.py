@@ -1,4 +1,4 @@
-"""What changing a sprite's size does to its measurements."""
+"""How a sprite's edges and measurements follow its size and its position."""
 
 import pytest
 
@@ -58,6 +58,7 @@ def test_placing_an_edge_after_a_new_size_uses_the_new_size():
 @pytest.mark.parametrize("kind", SPRITES)
 def test_reading_an_edge_after_a_move_does_not_redraw_the_sprite(kind, monkeypatch):
     sprite = SPRITES[kind]()
+    right = sprite.right
     renders = []
     monkeypatch.setattr(sprite, "_render", lambda: renders.append(1))
     sprite.update()
@@ -68,7 +69,7 @@ def test_reading_an_edge_after_a_move_does_not_redraw_the_sprite(kind, monkeypat
         _ = sprite.right
 
     assert not renders
-    assert sprite.right == pytest.approx(4 + sprite.width / 2, abs=1)
+    assert sprite.right == right + 4
 
 
 def test_placing_an_edge_does_not_redraw_the_sprite(monkeypatch):
@@ -85,32 +86,12 @@ def test_placing_an_edge_does_not_redraw_the_sprite(monkeypatch):
     assert (box.x, box.y) == (-150, 0)
 
 
-def test_an_anchored_box_keeps_its_anchored_edge_at_a_new_size():
-    box = play.new_box(width=100, height=200, anchor="top-left", x=10, y=10)
-    box.update()
-    left, top = box.left, box.top
-
-    box.size = 50
-
-    assert (box.left, box.top) == (left, top)
-
-
-def test_an_anchored_text_keeps_its_anchored_edge_with_new_words():
-    text = play.new_text("hi", anchor="top-right", x=10, y=10)
-    text.update()
-    right = text.right
-
-    text.words = "hello hello hello"
-
-    assert text.right == pytest.approx(right, abs=1)
-
-
 def test_a_box_measures_its_edges_from_its_exact_width_and_height():
     box = play.new_box(width=101, height=11)
 
     box.size = 50
 
-    assert (box.right, box.top) == (25.25, 2.75)
+    assert (box.left, box.right, box.top, box.bottom) == (-25.25, 25.25, 2.75, -2.75)
 
 
 def test_turning_a_box_does_not_move_its_edges():
@@ -121,14 +102,15 @@ def test_turning_a_box_does_not_move_its_edges():
     assert (box.right, box.top) == (50, 100)
 
 
-def test_a_hidden_sprite_has_the_edges_of_its_new_size():
-    circle = play.new_circle(radius=50)
-    circle.hide()
+@pytest.mark.parametrize("kind", ["box", "circle"])
+def test_a_hidden_sprite_has_the_edges_of_its_new_size(kind):
+    sprite = SPRITES[kind]()
+    sprite.hide()
 
-    circle.size = 50
+    sprite.size = 50
 
-    assert circle.right == 25
-    assert circle.image.get_size() == (0, 0)
+    assert sprite.right == 25
+    assert sprite.image.get_size() == (0, 0)
 
 
 def test_moving_a_sprite_does_not_redraw_the_sprites_that_watch_it(monkeypatch):
@@ -151,13 +133,34 @@ def test_moving_a_sprite_does_not_redraw_the_sprites_that_watch_it(monkeypatch):
     assert not renders
 
 
-def test_opening_a_turned_dropdown_does_not_move_its_edges():
-    dropdown = play.new_dropdown(options=["a", "b", "c"])
-    dropdown.angle = 90
-    dropdown.update()
-    edges = (dropdown.left, dropdown.right, dropdown.top, dropdown.bottom)
+@pytest.mark.parametrize("kind", ["circle", "text", "image"])
+def test_placing_an_edge_of_a_drawn_sprite_uses_its_new_size(kind):
+    sprite = SPRITES[kind]()
+    width, height = sprite.width, sprite.height
 
-    dropdown._dropdown_open = True
-    dropdown.update()
+    sprite.size = 50
+    sprite.left = -200
+    sprite.top = 100
 
-    assert (dropdown.left, dropdown.right, dropdown.top, dropdown.bottom) == edges
+    assert sprite.x == pytest.approx(-200 + width / 4, abs=1)
+    assert sprite.y == pytest.approx(100 - height / 4, abs=1)
+
+
+WIDGETS = {
+    "checkbox": lambda: play.new_checkbox(label="ok"),
+    "button": lambda: play.new_button(width=160, height=50),
+    "text_input": lambda: play.new_text_input(width=200, height=40),
+    "progress_bar": lambda: play.new_progress_bar(width=200, height=24),
+}
+
+
+@pytest.mark.parametrize("kind", WIDGETS)
+def test_the_edges_of_a_widget_follow_a_new_size_straight_away(kind):
+    widget = WIDGETS[kind]()
+    edges = (widget.left, widget.right, widget.top, widget.bottom)
+
+    widget.size = 50
+
+    assert (widget.left, widget.right, widget.top, widget.bottom) == tuple(
+        edge / 2 for edge in edges
+    )

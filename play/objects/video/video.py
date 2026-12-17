@@ -788,6 +788,10 @@ class Video(Sprite):  # pylint: disable=too-many-public-methods
         """Return the size the edges are measured from: the video as set, not as turned."""
         return self._set_size()
 
+    def _anchor_size(self):
+        """Return the size anchoring places on the screen: the video as set, turned by its angle."""
+        return self._turned_set_size()
+
     def _hit_dims(self, size_factor):
         """Video hit-shape uses its logical width/height, scaled by size."""
         return 0.0, self._width * size_factor, self._height * size_factor
