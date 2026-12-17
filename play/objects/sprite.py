@@ -129,7 +129,7 @@ class Sprite(pygame.sprite.Sprite):  # pylint: disable=too-many-public-methods
                 object.__setattr__(self, "_size_is_stale", True)
             if self.events is not None:
                 for sprite in self.events._dependent_sprites:
-                    sprite._should_recompute = True
+                    object.__setattr__(sprite, "_should_recompute", True)
         super().__setattr__(name, value)
 
     @property
@@ -643,8 +643,24 @@ You might want to look in your code where you're setting transparency and make s
     def _drawn_size(self):
         """Return the ``(width, height)`` the sprite takes up on screen, pending changes included."""
         if self._size_is_stale:
+            if self._is_hidden:
+                self._measure_hidden()
             self._render_pending()
+        return self._edge_size()
+
+    def _measure_hidden(self):
+        """Bring a hidden sprite's rect up to date without showing it."""
+        self._render()
+        self._image = pygame.Surface((0, 0), pygame.SRCALPHA)
+        self._size_is_stale = False
+
+    def _edge_size(self):
+        """Return the ``(width, height)`` that the edges lie around ``(x, y)``."""
         return self.rect.size
+
+    def _set_size(self):
+        """Return the ``(width, height)`` as set, at the current size: not rounded, not turned."""
+        return self._hit_dims(max(self._size, 0) / 100)[1:]
 
     @property
     def width(self):
