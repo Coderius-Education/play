@@ -449,6 +449,28 @@ def test_size_and_angle_are_applied(video_file, fake_clock):
     assert video.image.get_size() == (24, 32)
 
 
+def test_the_edges_follow_a_new_size_straight_away(video_file, fake_clock):
+    video = make_video(video_file, fake_clock, width=200, height=100)
+    video.update()
+
+    video.size = 50
+
+    assert (video.right, video.top) == (50, 25)
+
+
+def test_a_new_size_read_from_an_edge_is_drawn_on_the_next_frame(
+    video_file, fake_clock
+):
+    video = make_video(video_file, fake_clock, width=200, height=100)
+    video.update()
+
+    video.size = 50
+    _ = video.right
+    video.update()
+
+    assert video.image.get_size() == (100, 50)
+
+
 def test_hit_area_follows_the_video_size(video_file, fake_clock):
     video = make_video(video_file, fake_clock, width=200, height=100)
 

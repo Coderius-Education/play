@@ -30,9 +30,14 @@ def point_touching_sprite(point, sprite):
 _should_ignore_update = frozenset(
     {
         "_should_recompute",
+        "_size_is_stale",
         "rect",
         "_image",
     }
+)
+
+_position_attributes = frozenset(
+    {"x", "y", "_x", "_y", "left", "right", "top", "bottom"}
 )
 
 
@@ -116,11 +121,15 @@ class Sprite(pygame.sprite.Sprite):  # pylint: disable=too-many-public-methods
 
     def __setattr__(self, name, value):
         # ignore if it's in the ignored list or if the variable doesn't change
+        if name == "_should_recompute" and value:
+            object.__setattr__(self, "_size_is_stale", True)
         if name not in _should_ignore_update and getattr(self, name, value) != value:
-            self._should_recompute = True
+            object.__setattr__(self, "_should_recompute", True)
+            if name not in _position_attributes:
+                object.__setattr__(self, "_size_is_stale", True)
             if self.events is not None:
                 for sprite in self.events._dependent_sprites:
-                    sprite._should_recompute = True
+                    object.__setattr__(sprite, "_should_recompute", True)
         super().__setattr__(name, value)
 
     @property
@@ -229,6 +238,10 @@ class Sprite(pygame.sprite.Sprite):  # pylint: disable=too-many-public-methods
 
     def update(self):
         """Orchestrate per-frame rendering: render, apply anchor, re-render if moved."""
+        self._render_pending()
+
+    def _render_pending(self):
+        """Draw pending changes and put an anchored sprite back on its anchor."""
         # A dynamic body that obeys gravity is owned by the physics simulation;
         # re-applying the anchor would snap it back and zero its velocity every
         # frame, so the sprite could never fall or be pushed.
@@ -255,6 +268,7 @@ class Sprite(pygame.sprite.Sprite):  # pylint: disable=too-many-public-methods
             self._render()
             if not self._scaled_by_size and self.physics is not None:
                 self.physics._resize_shape()
+            self._size_is_stale = False
         self._should_recompute = False
 
     def _render(self):
@@ -610,6 +624,7 @@ You might want to look in your code where you're setting transparency and make s
     # size has to be a circle again when it grows back.
     _circular_hit_shape = False
     _scaled_by_size = False
+    _size_is_stale = True
     _unrotated_size = None
 
     def _hit_dims(self, size_factor):
@@ -625,65 +640,98 @@ You might want to look in your code where you're setting transparency and make s
             return self.rect.size
         return self._unrotated_size
 
+    def _drawn_size(self):
+        """Return the ``(width, height)`` the sprite takes up on screen, pending changes included."""
+        if self._size_is_stale:
+            if self._is_hidden:
+                self._measure_hidden()
+            self._render_pending()
+        return self._edge_size()
+
+    def _measure_hidden(self):
+        """Bring a hidden sprite's rect up to date without showing it."""
+        self._render()
+        self._image = pygame.Surface((0, 0), pygame.SRCALPHA)
+        self._size_is_stale = False
+
+    def _edge_size(self):
+        """Return the ``(width, height)`` that the edges lie around ``(x, y)``."""
+        return self.rect.size
+
+    def _set_size(self):
+        """Return the ``(width, height)`` as set, at the current size: not rounded, not turned."""
+        return self._hit_dims(max(self._size, 0) / 100)[1:]
+
+    def _turned_set_size(self):
+        """Return the ``(width, height)`` of the box around the size as set, turned by the angle."""
+        width, height = self._set_size()
+        angle = self.physics._pymunk_body.angle
+        cos, sin = abs(_math.cos(angle)), abs(_math.sin(angle))
+        return width * cos + height * sin, width * sin + height * cos
+
     @property
     def width(self):
         """Get the width of the sprite.
         :return: The width of the sprite."""
-        return self.rect.width
+        return self._drawn_size()[0]
 
     @property
     def height(self):
         """Get the height of the sprite.
         :return: The height of the sprite."""
-        return self.rect.height
+        return self._drawn_size()[1]
 
     @property
     def right(self):
         """Get the right of the sprite.
         :return: The right of the sprite."""
-        return self.x + self.width / 2
+        half_width = self._drawn_size()[0] / 2
+        return self.x + half_width
 
     @right.setter
     def right(self, x):
         """Set the right of the sprite to a x-coordinate.
         :param x: The x-coordinate to set the right of the sprite to."""
-        self.x = x - self.width / 2
+        self.x = x - self._drawn_size()[0] / 2
 
     @property
     def left(self):
         """Get the left of the sprite.
         :return: The left of the sprite."""
-        return self.x - self.width / 2
+        half_width = self._drawn_size()[0] / 2
+        return self.x - half_width
 
     @left.setter
     def left(self, x):
         """Set the left of the sprite to a x-coordinate.
         :param x: The x-coordinate to set the left of the sprite to."""
-        self.x = x + self.width / 2
+        self.x = x + self._drawn_size()[0] / 2
 
     @property
     def top(self):
         """Get the top of the sprite.
         :return: The top of the sprite."""
-        return self.y + self.height / 2
+        half_height = self._drawn_size()[1] / 2
+        return self.y + half_height
 
     @top.setter
     def top(self, y):
         """Set the top of the sprite to a y-coordinate.
         :param y: The y-coordinate to set the top of the sprite to."""
-        self.y = y - self.height / 2
+        self.y = y - self._drawn_size()[1] / 2
 
     @property
     def bottom(self):
         """Get the bottom of the sprite.
         :return: The bottom of the sprite."""
-        return self.y - self.height / 2
+        half_height = self._drawn_size()[1] / 2
+        return self.y - half_height
 
     @bottom.setter
     def bottom(self, y):
         """Set the bottom of the sprite to a y-coordinate.
         :param y: The y-coordinate to set the bottom of the sprite to."""
-        self.y = y + self.height / 2
+        self.y = y + self._drawn_size()[1] / 2
 
     def _pygame_x(self):
         return self.x + (screen.width / 2.0) - (self.rect.width / 2.0)
