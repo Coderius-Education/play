@@ -76,19 +76,12 @@ def test_a_wall_callback_may_leave_out_the_wall_parameter():
     assert touched == ["touched"] * 4
 
 
-@pytest.mark.xfail(
-    strict=True,
-    reason="a second wall callback of the same kind on a sprite silently replaces the first",
-)
 @pytest.mark.parametrize("event", ["when_touching_wall", "when_stopped_touching_wall"])
-def test_a_second_wall_callback_does_not_silently_replace_the_first(event):
+def test_a_second_wall_callback_does_not_replace_the_first(event):
     ball = _ball_round_the_screen()
     left, every = [], []
     getattr(ball, event)(lambda: left.append("left"), wall=WallSide.LEFT)
-    try:
-        getattr(ball, event)(lambda: every.append("any"))
-    except ValueError:
-        return
+    getattr(ball, event)(lambda: every.append("any"))
 
     _run_frames()
 
