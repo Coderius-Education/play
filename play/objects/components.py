@@ -1,7 +1,5 @@
 """Components for the component-based Sprite design."""
 
-import warnings as _warnings
-
 from play.callback import callback_manager, CallbackType
 from play.callback.collision_callbacks import (
     collision_registry,
@@ -238,13 +236,12 @@ class EventComponent:
 
         return decorator
 
-    def _register_wall_callbacks(self, func, wall, begin, callback_type, stacklevel):
+    def _register_wall_callbacks(self, func, wall, begin, callback_type):
         """Shared helper for when_touching_wall and when_stopped_touching_wall.
         :param func: The callback function.
         :param wall: Wall filter (None, WallSide, or list of WallSide).
         :param begin: True for begin-contact, False for separate.
-        :param callback_type: The CallbackType to use for callback_manager.
-        :param stacklevel: How far up the call stack the user's own line is."""
+        :param callback_type: The CallbackType to use for callback_manager."""
         if wall is None:
             walls_to_register = globals_list.walls
         elif isinstance(wall, WallSide):
@@ -252,14 +249,8 @@ class EventComponent:
         else:
             walls_to_register = [w for w in globals_list.walls if w.wall_side in wall]
 
-        replaced_walls = []
         for wall_segment in walls_to_register:
             wall_side = wall_segment.wall_side
-            replaced = callback_manager.take_callbacks_on(
-                callback_type, id(self._sprite), wall_side
-            )
-            if any(earlier.callback != func for earlier in replaced):
-                replaced_walls.append(wall_side.value)
 
             wrapper = contact_callback(
                 func,
@@ -286,16 +277,6 @@ class EventComponent:
                 (wrapper, wall_side),
                 id(self._sprite),
             )
-
-        if replaced_walls:
-            _warnings.warn(
-                f"You already have a @sprite.{callback_type.name.lower()}() for this sprite "
-                f"and these walls: {', '.join(replaced_walls)}. "
-                f"Only the last function will run. "
-                f"Put all your code in a single function instead.",
-                UserWarning,
-                stacklevel=stacklevel,
-            )
         return func
 
     def when_touching_wall(self, callback=None, *, wall=None):
@@ -305,11 +286,7 @@ class EventComponent:
 
         def decorator(func):
             return self._register_wall_callbacks(
-                func,
-                wall,
-                True,
-                CallbackType.WHEN_TOUCHING_WALL,
-                stacklevel=3 if callback is None else 5,
+                func, wall, True, CallbackType.WHEN_TOUCHING_WALL
             )
 
         if callback is not None:
@@ -323,11 +300,7 @@ class EventComponent:
 
         def decorator(func):
             return self._register_wall_callbacks(
-                func,
-                wall,
-                False,
-                CallbackType.WHEN_STOPPED_TOUCHING_WALL,
-                stacklevel=3 if callback is None else 5,
+                func, wall, False, CallbackType.WHEN_STOPPED_TOUCHING_WALL
             )
 
         if callback is not None:

@@ -1,9 +1,11 @@
 """Collision callbacks for sprites."""
 
 from enum import Enum
+from functools import partial
 
 from pymunk import Shape, Arbiter
 
+from play.callback.callback_helpers import run_any_async_callback
 from play.physics import on_every_collision
 
 
@@ -27,8 +29,8 @@ class CollisionCallbackRegistry:
 
     pymunk calls the two handlers below for every collision in the space.
     Each registered shape carries its sprite as ``_play_sprite``, and
-    ``callbacks[begin][type][other_type]`` holds the callback for a pair,
-    keyed on the shapes' ``collision_type``.
+    ``callbacks[begin][type][other_type]`` holds the callbacks for a pair,
+    in the order they were registered, keyed on the shapes' ``collision_type``.
     """
 
     def __init__(self):
@@ -55,12 +57,13 @@ class CollisionCallbackRegistry:
         return changed
 
     def _callback(self, begin, shape, other_shape):
-        """The callback registered for *shape* against *other_shape*, or None."""
-        return (
+        """One callback that runs all those of *shape* against *other_shape*, or None."""
+        callbacks = (
             self.callbacks[begin]
             .get(shape.collision_type, {})
             .get(other_shape.collision_type)
         )
+        return partial(run_any_async_callback, list(callbacks)) if callbacks else None
 
     def forget(self, shape):
         """Drop every callback registered for or against *shape*.
@@ -172,20 +175,9 @@ class CollisionCallbackRegistry:
             other_shape.collision_type = id(other_shape)
             other_shape._play_collision_type_set = True
 
-        # Check if a callback already exists for this collision pair (sprites only)
-        if (
-            collision_type != CollisionType.WALL
-            and self._callback(begin, shape, other_shape) is not None
-        ):
-            event_type = "when_touching" if begin else "when_stopped_touching"
-            raise ValueError(
-                f"You already have a @sprite.{event_type}() for these two sprites. "
-                f"You can only use one. Put all your code in a single function instead."
-            )
-
-        self.callbacks[begin].setdefault(shape.collision_type, {})[
-            other_shape.collision_type
-        ] = callback
+        self.callbacks[begin].setdefault(shape.collision_type, {}).setdefault(
+            other_shape.collision_type, []
+        ).append(callback)
 
     def register(
         self,

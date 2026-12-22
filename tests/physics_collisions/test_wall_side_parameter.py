@@ -77,13 +77,12 @@ def test_a_wall_callback_may_leave_out_the_wall_parameter():
 
 
 @pytest.mark.parametrize("event", ["when_touching_wall", "when_stopped_touching_wall"])
-def test_a_second_wall_callback_does_not_silently_replace_the_first(event):
+def test_a_second_wall_callback_does_not_replace_the_first(event):
     ball = _ball_round_the_screen()
     left, every = [], []
     getattr(ball, event)(lambda: left.append("left"), wall=WallSide.LEFT)
-    with pytest.warns(UserWarning, match=event):
-        getattr(ball, event)(lambda: every.append("any"))
+    getattr(ball, event)(lambda: every.append("any"))
 
     _run_frames()
 
-    assert (left, every) == ([], ["any"] * 4)
+    assert (left, every) == (["left"], ["any"] * 4)
