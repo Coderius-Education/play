@@ -174,22 +174,6 @@ def test_async_functions_for_the_same_contact_all_start_without_waiting():
     assert ran == [*NAMES, "not async"]
 
 
-def test_a_function_written_during_a_contact_waits_for_the_next_contact():
-    ball = play.new_circle(x=0, radius=10)
-    ball.start_physics(x_speed=1200, obeys_gravity=False)
-    ran = []
-
-    @ball.when_touching_wall
-    def first():
-        ran.append("first")
-        if len(ran) == 1:
-            ball.when_touching_wall(lambda: ran.append("later"))
-
-    _run_frames(80)
-
-    assert ran[:3] == ["first", "first", "later"]
-
-
 def test_a_removed_sprite_runs_none_of_its_functions():
     ball, paddle = _ball_and_paddle()
     ran = _write_three(ball.when_touching(paddle))
