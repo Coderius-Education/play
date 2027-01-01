@@ -1,9 +1,11 @@
 """Collision callbacks for sprites."""
 
 from enum import Enum
+from functools import partial
 
 from pymunk import Shape, Arbiter
 
+from play.callback.callback_helpers import run_any_async_callback
 from play.physics import on_every_collision
 
 
@@ -27,12 +29,14 @@ class CollisionCallbackRegistry:
 
     pymunk calls the two handlers below for every collision in the space.
     Each registered shape carries its sprite as ``_play_sprite``, and
-    ``callbacks[begin][type][other_type]`` holds the callback for a pair,
-    keyed on the shapes' ``collision_type``.
+    ``callbacks[begin][type][other_type]`` holds the callbacks for a pair,
+    in the order they were registered, keyed on the shapes' ``collision_type``.
+    ``_contacts`` holds the pairs of shapes that touch now, with or without callbacks.
     """
 
     def __init__(self):
         self.callbacks = {}
+        self._contacts = {}
         self.reset()
         on_every_collision(self._handle_collision, self._handle_end_collision)
 
@@ -55,12 +59,13 @@ class CollisionCallbackRegistry:
         return changed
 
     def _callback(self, begin, shape, other_shape):
-        """The callback registered for *shape* against *other_shape*, or None."""
-        return (
+        """One callback that runs all those of *shape* against *other_shape*, or None."""
+        callbacks = (
             self.callbacks[begin]
             .get(shape.collision_type, {})
             .get(other_shape.collision_type)
         )
+        return partial(run_any_async_callback, list(callbacks)) if callbacks else None
 
     def forget(self, shape):
         """Drop every callback registered for or against *shape*.
@@ -77,7 +82,18 @@ class CollisionCallbackRegistry:
 
     def _handle_collision(self, arbiter, _, __):
         shape_a, shape_b = arbiter.shapes
+        self._contacts[frozenset((shape_a, shape_b))] = shape_a, shape_b
+        self._start_touching(shape_a, shape_b)
+        return True
 
+    def _join_contact(self, shape, other_shape):
+        """Let the callbacks of a pair that touches already take part in that contact."""
+        contact = self._contacts.get(frozenset((shape, other_shape)))
+        if contact is not None:
+            self._start_touching(*contact, is_new=False)
+
+    def _start_touching(self, shape_a, shape_b, is_new=True):
+        """Record the contact of two shapes, in pymunk's order, with the sprite that runs it."""
         # Wall collision: one shape has wall_side set by create_wall
         if shape_a.wall_side is not None or shape_b.wall_side is not None:
             if shape_a.wall_side is not None:
@@ -86,20 +102,22 @@ class CollisionCallbackRegistry:
                 wall_shape, sprite_shape = shape_b, shape_a
             sprite = sprite_shape._play_sprite
             if sprite is None:
-                return True
+                return
             sprite.events.wall_contact_began(wall_shape)
             callback = self._callback(True, sprite_shape, wall_shape)
             if callback is not None:
-                sprite.events.set_touching(wall_shape.collision_type, callback)
-            return True
+                sprite.events.set_touching(
+                    wall_shape.collision_type, callback, is_new=is_new
+                )
+            return
 
         # Sprite-sprite collision
         if shape_a.collision_id is None or shape_b.collision_id is None:
-            return True
+            return
 
         sprite_a = shape_a._play_sprite
         if sprite_a is None:
-            return True
+            return
 
         # Only queue on shape_a's sprite, so the callback runs once. Keyed on
         # the other shape's collision_type: collision_id is always
@@ -109,9 +127,8 @@ class CollisionCallbackRegistry:
             callback = self._callback(True, shape_b, shape_a)
         if callback is not None:
             sprite_a.events.set_touching(
-                shape_b.collision_type, callback, shape_b._play_sprite
+                shape_b.collision_type, callback, shape_b._play_sprite, is_new
             )
-        return True
 
     def _handle_end_collision_shape(self, shape_a: Shape, shape_b: Shape):
         """Check and fire the stopped-touching callback for shape_a → shape_b.
@@ -143,6 +160,7 @@ class CollisionCallbackRegistry:
 
     def _handle_end_collision(self, arbiter: Arbiter, _, __):
         shape_a, shape_b = arbiter.shapes
+        self._contacts.pop(frozenset((shape_a, shape_b)), None)
 
         fired_a = self._handle_end_collision_shape(shape_a, shape_b)
         if not fired_a:
@@ -172,20 +190,9 @@ class CollisionCallbackRegistry:
             other_shape.collision_type = id(other_shape)
             other_shape._play_collision_type_set = True
 
-        # Check if a callback already exists for this collision pair (sprites only)
-        if (
-            collision_type != CollisionType.WALL
-            and self._callback(begin, shape, other_shape) is not None
-        ):
-            event_type = "when_touching" if begin else "when_stopped_touching"
-            raise ValueError(
-                f"You already have a @sprite.{event_type}() for these two sprites. "
-                f"You can only use one. Put all your code in a single function instead."
-            )
-
-        self.callbacks[begin].setdefault(shape.collision_type, {})[
-            other_shape.collision_type
-        ] = callback
+        self.callbacks[begin].setdefault(shape.collision_type, {}).setdefault(
+            other_shape.collision_type, []
+        ).append(callback)
 
     def register(
         self,
@@ -207,6 +214,7 @@ class CollisionCallbackRegistry:
             self._register_shape(
                 sprite_b, shape_b, shape_a, callback, collision_type, begin
             )
+        self._join_contact(shape_a, shape_b)
 
 
 collision_registry = CollisionCallbackRegistry()

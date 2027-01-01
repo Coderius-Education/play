@@ -36,14 +36,17 @@ class EventComponent:
         """Set whether the sprite is currently clicked."""
         self._is_clicked = value
 
-    def set_touching(self, key, callback, other=None):
+    def set_touching(self, key, callback, other=None, is_new=True):
         """Record an active touching collision.
         :param key: Collision key (e.g. shape collision_id or (CollisionType, WallSide)).
         :param callback: The callback to store.
-        :param other: The sprite being touched, or None for a wall."""
+        :param other: The sprite being touched, or None for a wall.
+        :param is_new: Whether the contact began just now, rather than got another callback.
+        """
         self._touching_callback[key] = (callback, other)
-        self._new_touching[key] = (callback, other)
-        collision_registry.mark_changed(self._sprite)
+        if is_new:
+            self._new_touching[key] = (callback, other)
+            collision_registry.mark_changed(self._sprite)
 
     def clear_touching(self, key):
         """Remove an active touching collision record.
